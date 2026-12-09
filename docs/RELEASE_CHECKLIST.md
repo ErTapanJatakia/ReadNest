@@ -7,7 +7,7 @@
 - [x] JSON backup export and validated transactional restore.
 - [x] English (India) and Russian resources for implemented flows.
 - [x] Android unit tests pass in the primary CI workflow.
-- [x] Android instrumentation suite passes: 6 test methods, 15 assertions/events reported, 0 skipped and 0 failed (run #2).
+- [x] Android instrumentation suite passes: 6 tests, 0 skipped and 0 failed (run #2).
 - [ ] Phone/tablet layout and accessibility review.
 
 ## Security and release engineering
