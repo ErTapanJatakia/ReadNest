@@ -6,9 +6,9 @@
 - [x] JSON backup export and validated transactional restore.
 - [x] English (India) and Russian resources for implemented flows.
 - [x] Latest feature-batch CI build, unit tests and debug APK artifact upload pass (run #9).
-- [ ] Verify schema upgrades from v1 and v2 with populated data; legacy completed books retain their records but have no inferred completion date, so they do not distort annual goal totals.
+- [ ] Pass Android-emulator instrumentation suite for populated v1/v2 migrations, annual completion tracking and backup/restore regression (suite added; latest run pending).
 - [ ] Phone/tablet layout and accessibility review.
-- [ ] Signed release APK and signature verification.
+- [ ] Configure ReadNest signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`; optional `ANDROID_KEY_PASSWORD`), then build and verify signed release APK.
 - [ ] Privacy, manifest and dependency review.
 - [ ] Owner physical-device acceptance and RuStore upload.
 

@@ -30,7 +30,7 @@ SQLiteOpenHelper database: `readnest.db`, schema version 3.
 ## Migrations
 - v1 to v2 adds shelves, book-shelf relationships and reading goals.
 - v2 to v3 adds nullable `completed_at`.
-- Migration must be verified against populated v1 and v2 databases before release.
+- `LibraryDbInstrumentedTest` creates populated v1 and v2 database fixtures and verifies preservation through v3 upgrade. Emulator CI executes these tests with `connectedDebugAndroidTest`; a passing run is required before release.
 
 ## Backup and restore
 - JSON envelope: `ReadNestBackup`, schema version 1.
@@ -38,9 +38,17 @@ SQLiteOpenHelper database: `readnest.db`, schema version 3.
 - Completion timestamp is an optional field to preserve compatibility with earlier backups.
 - Import validates structure, limits, IDs, statuses and relationship integrity before a transactional replacement.
 - Import is explicitly confirmed by the user; failed transactions must preserve the previous library.
+- Emulator regression tests cover round-trip preservation, invalid shelf references and malformed JSON without destructive replacement.
 - Input stream is capped at 10 MB before parsing.
 
 ## Privacy and dependencies
 - No account, cloud sync, network access, advertising SDK or analytics SDK.
 - Android automatic backup is disabled; users control JSON export and restore.
 - Keep the dependency footprint restrained and avoid paid services.
+
+
+## Release signing
+- Release signing is optional in local/CI builds and is configured only when environment variables are present.
+- CI expects `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`; optional `ANDROID_KEY_PASSWORD` defaults to the keystore password.
+- The workflow decodes the keystore into the ephemeral runner temp directory, builds the release APK and verifies it with `apksigner`.
+- Keystore bytes and passwords must never be committed or printed in logs.
