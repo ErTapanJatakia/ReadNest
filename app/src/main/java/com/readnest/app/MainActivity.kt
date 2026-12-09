@@ -51,7 +51,7 @@ class MainActivity:Activity(){
  }
  private fun refresh(){
   if(!::list.isInitialized)return
-  refreshShelfFilter();list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount();val target=db.goal(year)
+  refreshShelfFilter();list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount(year);val target=db.goal(year)
   summary.text=if(target==null)getString(R.string.completed_count,done)else getString(R.string.goal_summary,done,target,ReadingRules.goalPercent(done,target))
   if(books.isEmpty())list.addView(line(if(search.text.isNullOrBlank())getString(R.string.empty_library)else getString(R.string.no_results),15f).apply{setPadding(dp(8),dp(20),0,dp(20))})
   books.forEach{b->
