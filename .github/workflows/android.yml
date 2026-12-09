@@ -42,6 +42,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
+          disable-linux-hw-accel: false
           emulator-boot-timeout: 600
           cores: 2
           ram-size: 2048M
