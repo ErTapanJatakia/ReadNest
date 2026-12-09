@@ -23,7 +23,7 @@ class MainActivity : Activity() {
   root.addView(line("ReadNest",30f).apply { typeface=android.graphics.Typeface.DEFAULT_BOLD })
   root.addView(line(getString(R.string.tagline),14f,0xff6b7770.toInt()).apply { setPadding(0,0,0,dp(14)) })
   summary=line("",14f);root.addView(summary)
-  search=EditText(this).apply { hint=getString(R.string.search_hint);singleLine=true;setPadding(dp(12),dp(8),dp(12),dp(8));setBackgroundColor(-1) }
+  search=EditText(this).apply { hint=getString(R.string.search_hint);setSingleLine(true);setPadding(dp(12),dp(8),dp(12),dp(8));setBackgroundColor(-1) }
   root.addView(search,LinearLayout.LayoutParams(-1,dp(50)).apply { topMargin=dp(12);bottomMargin=dp(12) })
   search.addTextChangedListener(object:TextWatcher {
    override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
@@ -53,7 +53,7 @@ class MainActivity : Activity() {
  }
  private fun editBook(book:Book?) {
   val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0) }
-  fun field(h:String,v:String="",numeric:Boolean=false)=EditText(this).apply { hint=h;setText(v);singleLine=true;if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER;panel.addView(this) }
+  fun field(h:String,v:String="",numeric:Boolean=false)=EditText(this).apply { hint=h;setText(v);setSingleLine(true);if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER;panel.addView(this) }
   val title=field(getString(R.string.title),book?.title.orEmpty())
   val author=field(getString(R.string.author),book?.author.orEmpty())
   val total=field(getString(R.string.pages),book?.totalPages?.takeIf{it>0}?.toString().orEmpty(),true)
