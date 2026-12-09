@@ -41,7 +41,7 @@ class MainActivity:Activity(){
   row2.addView(button(getString(R.string.backup)){backupMenu()},LinearLayout.LayoutParams(0,dp(44),1f))
   root.addView(row2)
   root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD;if(android.os.Build.VERSION.SDK_INT>=28)isAccessibilityHeading=true})
-  val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));frame.addView(root,FrameLayout.LayoutParams(contentWidth,-1,Gravity.CENTER));setContentView(frame)
+  list=LinearLayout(this).apply{orientation=1};root.addView(list,LinearLayout.LayoutParams(-1,-2));val scroll=ScrollView(this).apply{isFillViewport=false};scroll.addView(root,ScrollView.LayoutParams(contentWidth,-2));frame.addView(scroll,FrameLayout.LayoutParams(contentWidth,-1,Gravity.CENTER));setContentView(frame)
  }
  private fun refreshShelfFilter(): Unit {
   if (::shelfFilter.isInitialized) {
@@ -81,10 +81,10 @@ class MainActivity:Activity(){
  }
  private fun editBook(book:Book?){
   val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(8),dp(20),0)}
-  fun field(h:String,v:String="",numeric:Boolean=false)=EditText(this).apply{hint=h;setText(v);setSingleLine(true);if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER;panel.addView(this)}
+  fun field(h:String,v:String="",numeric:Boolean=false,multiline:Boolean=false)=EditText(this).apply{hint=h;setText(v);setSingleLine(!multiline);if(multiline){inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;gravity=Gravity.TOP or Gravity.START;minLines=3;maxLines=6}else if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER;panel.addView(this)}
   val title=field(getString(R.string.title),book?.title.orEmpty());val author=field(getString(R.string.author),book?.author.orEmpty())
   val total=field(getString(R.string.pages),book?.totalPages?.takeIf{it>0}?.toString().orEmpty(),true)
-  val page=field(getString(R.string.current_page),book?.currentPage?.toString()?:"0",true);val note=field(getString(R.string.note_hint),book?.note.orEmpty())
+  val page=field(getString(R.string.current_page),book?.currentPage?.toString()?:"0",true);val note=field(getString(R.string.note_hint),book?.note.orEmpty(),multiline=true)
   val shelves=db.allShelves();val shelfSpinner=Spinner(this);shelfSpinner.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.no_shelf))+shelves.map{it.name})
   shelfSpinner.setSelection(shelves.indexOfFirst{it.id==db.shelfForBook(book?.id?:-1)}+1);panel.addView(shelfSpinner)
   val status=Spinner(this);status.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,labels);status.setSelection(keys.indexOf(book?.status?:"WANT").coerceAtLeast(0));panel.addView(status)
