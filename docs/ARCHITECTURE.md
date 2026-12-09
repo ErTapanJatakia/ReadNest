@@ -30,7 +30,8 @@ SQLiteOpenHelper database: `readnest.db`, schema version 3.
 ## Migrations
 - v1 to v2 adds shelves, book-shelf relationships and reading goals.
 - v2 to v3 adds nullable `completed_at`.
-- `LibraryDbInstrumentedTest` creates populated v1 and v2 database fixtures and verifies preservation through v3 upgrade. Emulator CI executes these tests with `connectedDebugAndroidTest`; a passing run is required before release.
+- `LibraryDbInstrumentedTest` creates populated v1 and v2 database fixtures and verifies preservation through v3 upgrade.
+- GitHub Actions instrumentation run #2 completed successfully on 9 December 2026: 6 test methods, 15 assertions/events reported, 0 skipped and 0 failed. The workflow executes `connectedDebugAndroidTest` on an x86_64 Android 35 emulator using software CPU translation.
 
 ## Backup and restore
 - JSON envelope: `ReadNestBackup`, schema version 1.
@@ -43,12 +44,13 @@ SQLiteOpenHelper database: `readnest.db`, schema version 3.
 
 ## Privacy and dependencies
 - No account, cloud sync, network access, advertising SDK or analytics SDK.
-- Android automatic backup is disabled; users control JSON export and restore.
+- Android manifest declares no runtime permissions; automatic Android backup is disabled.
+- Runtime dependencies are empty; JUnit and AndroidX test libraries are test-only.
 - Keep the dependency footprint restrained and avoid paid services.
 
-
 ## Release signing
-- Release signing is optional in local/CI builds and is configured only when environment variables are present.
+- Release signing is configured through environment variables and GitHub Actions secrets only.
 - CI expects `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`; optional `ANDROID_KEY_PASSWORD` defaults to the keystore password.
 - The workflow decodes the keystore into the ephemeral runner temp directory, builds the release APK and verifies it with `apksigner`.
+- CI checks the resulting certificate SHA-256 digest against the owner-provided ReadNest release certificate fingerprint.
 - Keystore bytes and passwords must never be committed or printed in logs.
