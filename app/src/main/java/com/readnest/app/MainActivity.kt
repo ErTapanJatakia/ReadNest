@@ -41,7 +41,7 @@ class MainActivity:Activity(){
   row2.addView(button(getString(R.string.backup)){backupMenu()},LinearLayout.LayoutParams(0,dp(44),1f))
   root.addView(row2)
   root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD;if(android.os.Build.VERSION.SDK_INT>=28)isAccessibilityHeading=true})
-  list=LinearLayout(this).apply{orientation=1};root.addView(list,LinearLayout.LayoutParams(-1,-2));val scroll=ScrollView(this).apply{isFillViewport=false};scroll.addView(root,ScrollView.LayoutParams(contentWidth,-2));frame.addView(scroll,FrameLayout.LayoutParams(contentWidth,-1,Gravity.CENTER));setContentView(frame)
+  list=LinearLayout(this).apply{orientation=1};root.addView(list,LinearLayout.LayoutParams(-1,-2));val scroll=ScrollView(this).apply{isFillViewport=false};scroll.addView(root,FrameLayout.LayoutParams(contentWidth,-2));frame.addView(scroll,FrameLayout.LayoutParams(contentWidth,-1,Gravity.CENTER));setContentView(frame)
  }
  private fun refreshShelfFilter(): Unit {
   if (::shelfFilter.isInitialized) {
