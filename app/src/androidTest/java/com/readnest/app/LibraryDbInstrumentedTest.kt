@@ -95,4 +95,26 @@ class LibraryDbInstrumentedTest {
   try{db.restoreJson("{not-json");fail("Malformed JSON must be rejected")}catch(_:Exception){}
   assertEquals("Keep me",db.allBooks().single().title)
  }
+ @Test fun invalidCompletionTimestampDoesNotReplaceExistingLibrary(){
+  db.saveBook(null,"Keep me","",0,0,"WANT","")
+  val invalid="""{"format":"ReadNestBackup","schemaVersion":1,"books":[{"id":1,"title":"Bad timestamp","totalPages":0,"currentPage":0,"status":"WANT","createdAt":1,"completedAt":123}],"shelves":[],"bookShelves":[],"goals":[]}"""
+  try{db.restoreJson(invalid);fail("A completion timestamp on a non-completed book must be rejected")}catch(_:IllegalArgumentException){}
+  assertEquals("Keep me",db.allBooks().single().title)
+ }
+
+ @Test fun duplicateShelfRelationshipsDoNotReplaceExistingLibrary(){
+  db.saveBook(null,"Keep me","",0,0,"WANT","")
+  val invalid="""{"format":"ReadNestBackup","schemaVersion":1,"books":[{"id":1,"title":"Book","totalPages":0,"currentPage":0,"status":"WANT","createdAt":1}],"shelves":[{"id":2,"name":"Shelf"}],"bookShelves":[{"bookId":1,"shelfId":2},{"bookId":1,"shelfId":2}],"goals":[]}"""
+  try{db.restoreJson(invalid);fail("Duplicate shelf relationships must be rejected")}catch(_:IllegalArgumentException){}
+  assertEquals("Keep me",db.allBooks().single().title)
+ }
+
+ @Test fun failedRestoreTransactionRollsBackExistingLibrary(){
+  db.saveBook(null,"Keep me","",0,0,"WANT","")
+  db.writableDatabase.execSQL("CREATE TRIGGER fail_readnest_restore BEFORE INSERT ON books WHEN NEW.title='Force failure' BEGIN SELECT RAISE(ABORT,'forced restore failure'); END")
+  val backup="""{"format":"ReadNestBackup","schemaVersion":1,"books":[{"id":1,"title":"Force failure","totalPages":0,"currentPage":0,"status":"WANT","createdAt":1}],"shelves":[],"bookShelves":[],"goals":[]}"""
+  try{db.restoreJson(backup);fail("The forced database failure must abort restore")}catch(_:Exception){}
+  assertEquals("Keep me",db.allBooks().single().title)
+ }
+
 }
