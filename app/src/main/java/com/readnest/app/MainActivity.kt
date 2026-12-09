@@ -11,7 +11,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 
 class MainActivity:Activity(){
- private lateinit var db:LibraryDb;private lateinit var list:LinearLayout;private lateinit var search:EditText;private lateinit var summary:TextView
+ private lateinit var db:LibraryDb;private lateinit var list:LinearLayout;private lateinit var search:EditText;private lateinit var summary:TextView;private lateinit var shelfFilter:Spinner;private var selectedShelfId:Long?=null
  private val keys=arrayOf("WANT","READING","COMPLETED","PAUSED")
  private val labels by lazy{arrayOf(getString(R.string.status_want),getString(R.string.status_reading),getString(R.string.status_completed),getString(R.string.status_paused))}
  private val year get()=java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
@@ -25,7 +25,8 @@ class MainActivity:Activity(){
   root.addView(line(getString(R.string.tagline),14f,0xff6b7770.toInt()))
   summary=line("",14f);root.addView(summary)
   search=EditText(this).apply{hint=getString(R.string.search_hint);setSingleLine(true);setBackgroundColor(-1)}
-  root.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8);bottomMargin=dp(8)})
+  root.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8);bottomMargin=dp(4)})
+  shelfFilter=Spinner(this);root.addView(shelfFilter,LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(6)});refreshShelfFilter()
   search.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){refresh()};override fun afterTextChanged(s:Editable?){}})
   val row=LinearLayout(this).apply{orientation=0}
   row.addView(button(getString(R.string.add_book)){editBook(null)},LinearLayout.LayoutParams(0,dp(46),1f))
@@ -38,9 +39,20 @@ class MainActivity:Activity(){
   root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD})
   val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
+ private fun refreshShelfFilter(){
+  if(!::shelfFilter.isInitialized)return
+  val shelves=db.allShelves();if(selectedShelfId!=null&&shelves.none{it.id==selectedShelfId})selectedShelfId=null
+  val names=listOf(getString(R.string.all_shelves))+shelves.map{it.name}
+  shelfFilter.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,names)
+  shelfFilter.setSelection(shelves.indexOfFirst{it.id==selectedShelfId}+1)
+  shelfFilter.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+   override fun onNothingSelected(parent:AdapterView<*>?){}
+   override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){val next=shelves.getOrNull(position-1)?.id;if(next!=selectedShelfId){selectedShelfId=next;refresh()}}
+  }
+ }
  private fun refresh(){
   if(!::list.isInitialized)return
-  list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty());val done=db.completedCount();val target=db.goal(year)
+  refreshShelfFilter();list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount();val target=db.goal(year)
   summary.text=if(target==null)getString(R.string.completed_count,done)else getString(R.string.goal_summary,done,target,ReadingRules.goalPercent(done,target))
   if(books.isEmpty())list.addView(line(if(search.text.isNullOrBlank())getString(R.string.empty_library)else getString(R.string.no_results),15f).apply{setPadding(dp(8),dp(20),0,dp(20))})
   books.forEach{b->

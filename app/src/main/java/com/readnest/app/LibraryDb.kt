@@ -20,10 +20,12 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", nul
   db.execSQL("CREATE TABLE IF NOT EXISTS reading_goals (year INTEGER PRIMARY KEY,target INTEGER NOT NULL CHECK(target>0),updated_at INTEGER NOT NULL)")
  }
  override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if(oldVersion<2) createV2(db) }
- fun allBooks(query:String=""):List<Book> {
-  val out=mutableListOf<Book>(); val selection=if(query.isBlank()) null else "title LIKE ? OR author LIKE ? OR note LIKE ?"
-  val args=if(query.isBlank()) null else arrayOf("%"+query+"%","%"+query+"%","%"+query+"%")
-  readableDatabase.query("books",null,selection,args,null,null,"title COLLATE NOCASE").use { c ->
+ fun allBooks(query:String="",shelfId:Long?=null):List<Book> {
+  val out=mutableListOf<Book>(); val clauses=mutableListOf<String>();val args=mutableListOf<String>()
+  if(query.isNotBlank()){clauses+="(title LIKE ? OR author LIKE ? OR note LIKE ?)";repeat(3){args+="%"+query+"%"}}
+  if(shelfId!=null){clauses+="EXISTS (SELECT 1 FROM book_shelves bs WHERE bs.book_id=books.id AND bs.shelf_id=?)";args+=shelfId.toString()}
+  val selection=clauses.takeIf{it.isNotEmpty()}?.joinToString(" AND ")
+  readableDatabase.query("books",null,selection,args.takeIf{it.isNotEmpty()}?.toTypedArray(),null,null,"title COLLATE NOCASE").use { c ->
    while(c.moveToNext()) out+=Book(c.getLong(0),c.getString(1),c.getString(2),c.getInt(3),c.getInt(4),c.getString(5),c.getString(6))
   }; return out
  }
