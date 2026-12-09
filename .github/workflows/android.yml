@@ -1,4 +1,4 @@
-# Manual CI kick after the V1 annual-completion migration.
+# Keep emulator jobs serialized to avoid concurrent AVD boot contention.
 name: Android CI
 on:
   push:
@@ -7,6 +7,9 @@ on:
   pull_request:
     paths: ['app/**', '*.gradle.kts', 'gradle.properties', '.github/workflows/android.yml']
   workflow_dispatch:
+concurrency:
+  group: readnest-android-ci
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -37,6 +40,12 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          emulator-boot-timeout: 600
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
           script: gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Decode Android release keystore
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' }}
