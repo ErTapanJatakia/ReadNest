@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
 import android.widget.*
 import java.io.ByteArrayOutputStream
 
@@ -19,13 +21,16 @@ class MainActivity:Activity(){
  private fun button(s:String,action:()->Unit)=Button(this).apply{text=s;setOnClickListener{action()}}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);db=LibraryDb(this);shell();refresh()}
  private fun shell(){
-  val root=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(24),dp(20),dp(16));setBackgroundColor(0xfff5f2e9.toInt())}
+  window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+  val frame=FrameLayout(this).apply{setBackgroundColor(0xfff5f2e9.toInt())}
+  val contentWidth=(resources.displayMetrics.widthPixels-dp(32)).coerceAtMost(dp(720))
+  val root=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(24),dp(20),dp(16))}
   root.addView(line("ReadNest",30f).apply{typeface=android.graphics.Typeface.DEFAULT_BOLD})
   root.addView(line(getString(R.string.tagline),14f,0xff6b7770.toInt()))
   summary=line("",14f);root.addView(summary)
   search=EditText(this).apply{hint=getString(R.string.search_hint);contentDescription=getString(R.string.search_hint);setSingleLine(true);setBackgroundColor(-1)}
   root.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8);bottomMargin=dp(4)})
-  shelfFilter=Spinner(this).apply{contentDescription=getString(R.string.all_shelves)};root.addView(shelfFilter,LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(6)});refreshShelfFilter()
+  shelfFilter=Spinner(this).apply{contentDescription=getString(R.string.shelf_filter_accessibility)};root.addView(shelfFilter,LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(6)});refreshShelfFilter()
   search.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){refresh()};override fun afterTextChanged(s:Editable?){}})
   val row=LinearLayout(this).apply{orientation=0}
   row.addView(button(getString(R.string.add_book)){editBook(null)},LinearLayout.LayoutParams(0,dp(46),1f))
@@ -35,8 +40,8 @@ class MainActivity:Activity(){
   row2.addView(button(getString(R.string.reading_goal)){goalDialog()},LinearLayout.LayoutParams(0,dp(44),1f))
   row2.addView(button(getString(R.string.backup)){backupMenu()},LinearLayout.LayoutParams(0,dp(44),1f))
   root.addView(row2)
-  root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD})
-  val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
+  root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD;if(android.os.Build.VERSION.SDK_INT>=28)isAccessibilityHeading=true})
+  val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));frame.addView(root,FrameLayout.LayoutParams(contentWidth,-1,Gravity.CENTER));setContentView(frame)
  }
  private fun refreshShelfFilter(): Unit {
   if (::shelfFilter.isInitialized) {
