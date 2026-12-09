@@ -21,8 +21,8 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", nul
  }
  override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if(oldVersion<2) createV2(db) }
  fun allBooks(query:String=""):List<Book> {
-  val out=mutableListOf<Book>(); val selection=if(query.isBlank()) null else "title LIKE ? OR author LIKE ?"
-  val args=if(query.isBlank()) null else arrayOf("%"+query+"%","%"+query+"%")
+  val out=mutableListOf<Book>(); val selection=if(query.isBlank()) null else "title LIKE ? OR author LIKE ? OR note LIKE ?"
+  val args=if(query.isBlank()) null else arrayOf("%"+query+"%","%"+query+"%","%"+query+"%")
   readableDatabase.query("books",null,selection,args,null,null,"title COLLATE NOCASE").use { c ->
    while(c.moveToNext()) out+=Book(c.getLong(0),c.getString(1),c.getString(2),c.getInt(3),c.getInt(4),c.getString(5),c.getString(6))
   }; return out
@@ -52,12 +52,12 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", nul
  fun restoreJson(json:String) {
   val root=JSONObject(json);require(root.optString("format")=="ReadNestBackup"&&root.optInt("schemaVersion")==1){"Unsupported backup format or version."}
   val books=root.getJSONArray("books");val shelves=root.optJSONArray("shelves")?:JSONArray();val links=root.optJSONArray("bookShelves")?:JSONArray();val goals=root.optJSONArray("goals")?:JSONArray()
-  require(books.length()<=10000&&shelves.length()<=1000&&goals.length()<=100){"Backup exceeds supported limits."}
-  val bookIds=mutableSetOf<Long>();val shelfIds=mutableSetOf<Long>();val statuses=setOf("WANT","READING","COMPLETED","PAUSED")
-  for(i in 0 until books.length()){val b=books.getJSONObject(i);val id=b.getLong("id");val title=b.getString("title");val total=b.optInt("totalPages");val page=b.optInt("currentPage");require(id>0&&bookIds.add(id)&&title.isNotBlank()){"Invalid or duplicate book."};require(ReadingRules.isValidProgress(total,page)&&statuses.contains(b.optString("status","WANT"))){"Invalid book progress or status."};require(b.optString("note","").length<=20000){"Book note is too long."}}
-  for(i in 0 until shelves.length()){val s=shelves.getJSONObject(i);val id=s.getLong("id");val name=s.getString("name").trim();require(id>0&&shelfIds.add(id)&&name.isNotBlank()&&name.length<=80){"Invalid shelf."}}
-  for(i in 0 until links.length()){val l=links.getJSONObject(i);require(bookIds.contains(l.getLong("bookId"))&&shelfIds.contains(l.getLong("shelfId"))){"Invalid shelf relationship."}}
-  for(i in 0 until goals.length()){val g=goals.getJSONObject(i);require(g.getInt("year") in 2000..2100&&g.getInt("target") in 1..10000){"Invalid goal."}}
+  require(json.length<=10_000_000){"Backup file too large."};require(books.length()<=10000&&shelves.length()<=1000&&links.length()<=20000&&goals.length()<=101){"Backup exceeds supported limits."}
+  val bookIds=mutableSetOf<Long>();val shelfIds=mutableSetOf<Long>();val shelfNames=mutableSetOf<String>();val linkKeys=mutableSetOf<String>();val goalYears=mutableSetOf<Int>();val statuses=setOf("WANT","READING","COMPLETED","PAUSED")
+  for(i in 0 until books.length()){val b=books.getJSONObject(i);val id=b.getLong("id");val title=b.getString("title");val total=b.optInt("totalPages");val page=b.optInt("currentPage");require(id>0&&bookIds.add(id)&&title.isNotBlank()){"Invalid or duplicate book."};require(ReadingRules.isValidProgress(total,page)&&total<=1_000_000&&statuses.contains(b.optString("status","WANT"))){"Invalid book progress or status."};require(b.optString("author","").length<=300&&b.optString("note","").length<=20000){"Book metadata is too long."};require(b.optLong("createdAt",1L)>0L){"Invalid book creation date."}}
+  for(i in 0 until shelves.length()){val s=shelves.getJSONObject(i);val id=s.getLong("id");val name=s.getString("name").trim();require(id>0&&shelfIds.add(id)&&name.isNotBlank()&&name.length<=80&&shelfNames.add(name.lowercase(java.util.Locale.ROOT))){"Invalid or duplicate shelf."}}
+  for(i in 0 until links.length()){val l=links.getJSONObject(i);val bookId=l.getLong("bookId");val shelfId=l.getLong("shelfId");require(bookIds.contains(bookId)&&shelfIds.contains(shelfId)&&linkKeys.add("$bookId:$shelfId")){"Invalid or duplicate shelf relationship."}}
+  for(i in 0 until goals.length()){val g=goals.getJSONObject(i);val goalYear=g.getInt("year");require(goalYear in 2000..2100&&g.getInt("target") in 1..10000&&goalYears.add(goalYear)){"Invalid or duplicate goal."}}
   val d=writableDatabase;d.beginTransaction()
   try{
    d.delete("book_shelves",null,null);d.delete("reading_goals",null,null);d.delete("shelves",null,null);d.delete("books",null,null)
