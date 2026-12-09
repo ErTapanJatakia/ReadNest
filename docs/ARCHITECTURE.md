@@ -31,7 +31,7 @@ SQLiteOpenHelper database: `readnest.db`, schema version 3.
 - v1 to v2 adds shelves, book-shelf relationships and reading goals.
 - v2 to v3 adds nullable `completed_at`.
 - `LibraryDbInstrumentedTest` creates populated v1 and v2 database fixtures and verifies preservation through v3 upgrade.
-- GitHub Actions instrumentation run #2 completed successfully on 9 December 2026: 6 test methods, 15 assertions/events reported, 0 skipped and 0 failed. The workflow executes `connectedDebugAndroidTest` on an x86_64 Android 35 emulator using software CPU translation.
+- GitHub Actions instrumentation run #2 completed successfully on 9 December 2026: 6 tests, 0 skipped and 0 failed. The workflow executes `connectedDebugAndroidTest` on an x86_64 Android 35 emulator using software CPU translation.
 
 ## Backup and restore
 - JSON envelope: `ReadNestBackup`, schema version 1.
