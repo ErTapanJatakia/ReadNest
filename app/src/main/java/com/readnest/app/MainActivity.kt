@@ -38,19 +38,23 @@ class MainActivity:Activity(){
   root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD})
   val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
- private fun refreshShelfFilter(){
-  if(!::shelfFilter.isInitialized)return
-  val shelves=db.allShelves()
-  if(selectedShelfId!=null&&shelves.none{it.id==selectedShelfId})selectedShelfId=null
-  val names=listOf(getString(R.string.all_shelves))+shelves.map{it.name}
-  shelfFilter.onItemSelectedListener=null
-  shelfFilter.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,names)
-  shelfFilter.setSelection(shelves.indexOfFirst{it.id==selectedShelfId}+1)
-  shelfFilter.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
-   override fun onNothingSelected(parent:AdapterView<*>?){}
-   override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){
-    val next=shelves.getOrNull(position-1)?.id
-    if(next!=selectedShelfId){selectedShelfId=next;refresh()}
+ private fun refreshShelfFilter(): Unit {
+  if (::shelfFilter.isInitialized) {
+   val shelves = db.allShelves()
+   if (selectedShelfId != null && shelves.none { it.id == selectedShelfId }) selectedShelfId = null
+   val names = listOf(getString(R.string.all_shelves)) + shelves.map { it.name }
+   shelfFilter.onItemSelectedListener = null
+   shelfFilter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+   shelfFilter.setSelection(shelves.indexOfFirst { it.id == selectedShelfId } + 1)
+   shelfFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+    override fun onNothingSelected(parent: AdapterView<*>?) {}
+    override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+     val next = shelves.getOrNull(position - 1)?.id
+     if (next != selectedShelfId) {
+      selectedShelfId = next
+      refresh()
+     }
+    }
    }
   }
  }
