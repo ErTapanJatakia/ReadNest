@@ -7,8 +7,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.*
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
 
 class MainActivity:Activity(){
  private lateinit var db:LibraryDb;private lateinit var list:LinearLayout;private lateinit var search:EditText;private lateinit var summary:TextView;private lateinit var shelfFilter:Spinner;private var selectedShelfId:Long?=null
@@ -106,8 +105,12 @@ class MainActivity:Activity(){
  @Deprecated("Document picker compatibility")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK)return;val uri:Uri=data?.data?:return
   try{
-   if(requestCode==41){contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use{it.write(db.exportJson())};Toast.makeText(this,getString(R.string.backup_exported),Toast.LENGTH_LONG).show()}
-   else if(requestCode==42){val json=contentResolver.openInputStream(uri)?.use{BufferedReader(InputStreamReader(it,Charsets.UTF_8)).readText()}?:error("Cannot read backup");require(json.length<=10000000){"Backup file too large"}
+   if(requestCode==41){val output=requireNotNull(contentResolver.openOutputStream(uri)){"Cannot create backup file"};output.bufferedWriter(Charsets.UTF_8).use{it.write(db.exportJson())};Toast.makeText(this,getString(R.string.backup_exported),Toast.LENGTH_LONG).show()}
+   else if(requestCode==42){val json=contentResolver.openInputStream(uri)?.use{input->
+     val output=ByteArrayOutputStream();val buffer=ByteArray(8192);var totalBytes=0;var count:Int
+     while(input.read(buffer).also{count=it}!=-1){totalBytes+=count;require(totalBytes<=10_000_000){"Backup file too large"};output.write(buffer,0,count)}
+     String(output.toByteArray(),Charsets.UTF_8)
+    }?:error("Cannot read backup")
     AlertDialog.Builder(this).setMessage(getString(R.string.import_replace_warning)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.import_backup)){_,_->try{db.restoreJson(json);refresh();Toast.makeText(this,getString(R.string.backup_imported),Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(this,e.message?:getString(R.string.backup_invalid),Toast.LENGTH_LONG).show()}}.show()
    }
   }catch(e:Exception){Toast.makeText(this,e.message?:getString(R.string.backup_invalid),Toast.LENGTH_LONG).show()}
