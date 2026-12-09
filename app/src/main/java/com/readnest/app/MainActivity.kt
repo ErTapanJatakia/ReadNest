@@ -1,81 +1,104 @@
 package com.readnest.app
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.*
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
-class MainActivity : Activity() {
- private lateinit var db: LibraryDb
- private lateinit var list: LinearLayout
- private lateinit var search: EditText
- private lateinit var summary: TextView
- private val keys = arrayOf("WANT","READING","COMPLETED","PAUSED")
- private val labels by lazy { arrayOf(getString(R.string.status_want),getString(R.string.status_reading),getString(R.string.status_completed),getString(R.string.status_paused)) }
+class MainActivity:Activity(){
+ private lateinit var db:LibraryDb;private lateinit var list:LinearLayout;private lateinit var search:EditText;private lateinit var summary:TextView
+ private val keys=arrayOf("WANT","READING","COMPLETED","PAUSED")
+ private val labels by lazy{arrayOf(getString(R.string.status_want),getString(R.string.status_reading),getString(R.string.status_completed),getString(R.string.status_paused))}
+ private val year get()=java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
  private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
- private fun label(s:String)=labels[keys.indexOf(s).coerceAtLeast(0)]
- private fun line(value:String,size:Float,color:Int=0xff183b35.toInt())=TextView(this).apply { text=value;textSize=size;setTextColor(color) }
-
- override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); db=LibraryDb(this); shell(); refresh() }
- private fun shell() {
-  val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(24),dp(20),dp(16));setBackgroundColor(0xfff5f2e9.toInt()) }
-  root.addView(line("ReadNest",30f).apply { typeface=android.graphics.Typeface.DEFAULT_BOLD })
-  root.addView(line(getString(R.string.tagline),14f,0xff6b7770.toInt()).apply { setPadding(0,0,0,dp(14)) })
+ private fun line(s:String,size:Float,color:Int=0xff183b35.toInt())=TextView(this).apply{text=s; textSize=size;setTextColor(color)}
+ private fun button(s:String,action:()->Unit)=Button(this).apply{text=s;setOnClickListener{action()}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);db=LibraryDb(this);shell();refresh()}
+ private fun shell(){
+  val root=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(24),dp(20),dp(16));setBackgroundColor(0xfff5f2e9.toInt())}
+  root.addView(line("ReadNest",30f).apply{typeface=android.graphics.Typeface.DEFAULT_BOLD})
+  root.addView(line(getString(R.string.tagline),14f,0xff6b7770.toInt()))
   summary=line("",14f);root.addView(summary)
-  search=EditText(this).apply { hint=getString(R.string.search_hint);setSingleLine(true);setPadding(dp(12),dp(8),dp(12),dp(8));setBackgroundColor(-1) }
-  root.addView(search,LinearLayout.LayoutParams(-1,dp(50)).apply { topMargin=dp(12);bottomMargin=dp(12) })
-  search.addTextChangedListener(object:TextWatcher {
-   override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){refresh()}
-   override fun afterTextChanged(s:Editable?){}
-  })
-  root.addView(Button(this).apply { text=getString(R.string.add_book);setOnClickListener { editBook(null) } },LinearLayout.LayoutParams(-1,dp(48)))
-  root.addView(line(getString(R.string.library),20f).apply { typeface=android.graphics.Typeface.DEFAULT_BOLD;setPadding(0,dp(18),0,dp(8)) })
-  val scroll=ScrollView(this);list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL };scroll.addView(list)
-  root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
+  search=EditText(this).apply{hint=getString(R.string.search_hint);setSingleLine(true);setBackgroundColor(-1)}
+  root.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8);bottomMargin=dp(8)})
+  search.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){refresh()};override fun afterTextChanged(s:Editable?){}})
+  val row=LinearLayout(this).apply{orientation=0}
+  row.addView(button(getString(R.string.add_book)){editBook(null)},LinearLayout.LayoutParams(0,dp(46),1f))
+  row.addView(button(getString(R.string.shelves)){shelvesDialog()},LinearLayout.LayoutParams(0,dp(46),1f))
+  root.addView(row)
+  val row2=LinearLayout(this).apply{orientation=0}
+  row2.addView(button(getString(R.string.reading_goal)){goalDialog()},LinearLayout.LayoutParams(0,dp(44),1f))
+  row2.addView(button(getString(R.string.backup)){backupMenu()},LinearLayout.LayoutParams(0,dp(44),1f))
+  root.addView(row2)
+  root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD})
+  val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
- private fun refresh() {
+ private fun refresh(){
   if(!::list.isInitialized)return
-  list.removeAllViews()
-  val books=db.allBooks(search.text?.toString().orEmpty())
-  summary.text=getString(R.string.completed_count,db.completedCount())
-  if(books.isEmpty()) list.addView(line(if(search.text.isNullOrBlank())getString(R.string.empty_library) else getString(R.string.no_results),15f,0xff68756e.toInt()).apply { setPadding(dp(8),dp(20),dp(8),dp(20)) })
-  books.forEach { b ->
-   val card=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(14),dp(12),dp(14),dp(12));setBackgroundColor(-1) }
-   card.addView(line(b.title,18f).apply { typeface=android.graphics.Typeface.DEFAULT_BOLD })
+  list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty());val done=db.completedCount();val target=db.goal(year)
+  summary.text=if(target==null)getString(R.string.completed_count,done)else getString(R.string.goal_summary,done,target,ReadingRules.goalPercent(done,target))
+  if(books.isEmpty())list.addView(line(if(search.text.isNullOrBlank())getString(R.string.empty_library)else getString(R.string.no_results),15f).apply{setPadding(dp(8),dp(20),0,dp(20))})
+  books.forEach{b->
+   val card=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(12),dp(14),dp(12));setBackgroundColor(-1)}
+   card.addView(line(b.title,18f).apply{typeface=android.graphics.Typeface.DEFAULT_BOLD})
    if(b.author.isNotBlank())card.addView(line(b.author,14f,0xff6b7770.toInt()))
-   val progress=if(b.totalPages>0) " · " + b.currentPage + "/" + b.totalPages + " pages" else ""
-   card.addView(line(label(b.status)+progress,13f,0xff356859.toInt()).apply { setPadding(0,dp(6),0,0) })
-   card.setOnClickListener { editBook(b) }
-   list.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
+   val shelfId=db.shelfForBook(b.id);val shelf=db.allShelves().firstOrNull{it.id==shelfId}?.name
+   val status=labels[keys.indexOf(b.status).coerceAtLeast(0)]
+   val progress=if(b.totalPages>0)" · "+b.currentPage+"/"+b.totalPages+" "+getString(R.string.pages_short)else""
+   card.addView(line(status+progress+(shelf?.let{" · "+it}?: ""),13f,0xff356859.toInt()))
+   card.setOnClickListener{editBook(b)};list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
   }
  }
- private fun editBook(book:Book?) {
-  val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0) }
-  fun field(h:String,v:String="",numeric:Boolean=false)=EditText(this).apply { hint=h;setText(v);setSingleLine(true);if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER;panel.addView(this) }
-  val title=field(getString(R.string.title),book?.title.orEmpty())
-  val author=field(getString(R.string.author),book?.author.orEmpty())
+ private fun editBook(book:Book?){
+  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(8),dp(20),0)}
+  fun field(h:String,v:String="",numeric:Boolean=false)=EditText(this).apply{hint=h;setText(v);setSingleLine(true);if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER;panel.addView(this)}
+  val title=field(getString(R.string.title),book?.title.orEmpty());val author=field(getString(R.string.author),book?.author.orEmpty())
   val total=field(getString(R.string.pages),book?.totalPages?.takeIf{it>0}?.toString().orEmpty(),true)
-  val current=field(getString(R.string.current_page),book?.currentPage?.toString()?: "0",true)
-  val note=field(getString(R.string.note_hint),book?.note.orEmpty())
-  val spinner=Spinner(this);spinner.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,labels);spinner.setSelection(keys.indexOf(book?.status?:"WANT").coerceAtLeast(0));panel.addView(spinner)
-  val dialog=AlertDialog.Builder(this).setTitle(book?.title?:getString(R.string.add_book)).setView(panel)
-   .setPositiveButton(getString(R.string.save),null).setNegativeButton(getString(R.string.cancel),null)
-   .apply { if(book!=null)setNeutralButton(getString(R.string.delete),null) }.create()
-  dialog.setOnShowListener {
-   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-    val t=title.text.toString().trim();val p=total.text.toString().toIntOrNull()?:0;val cp=current.text.toString().toIntOrNull()?:0
-    if(t.isBlank()||p<0||cp<0||(p>0&&cp>p)){Toast.makeText(this,getString(R.string.invalid_book),Toast.LENGTH_SHORT).show();return@setOnClickListener}
-    db.saveBook(book?.id,t,author.text.toString(),p,cp,keys[spinner.selectedItemPosition],note.text.toString())
-    dialog.dismiss();refresh();Toast.makeText(this,getString(R.string.book_saved),Toast.LENGTH_SHORT).show()
+  val page=field(getString(R.string.current_page),book?.currentPage?.toString()?:"0",true);val note=field(getString(R.string.note_hint),book?.note.orEmpty())
+  val shelves=db.allShelves();val shelfSpinner=Spinner(this);shelfSpinner.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.no_shelf))+shelves.map{it.name})
+  shelfSpinner.setSelection(shelves.indexOfFirst{it.id==db.shelfForBook(book?.id?:-1)}+1);panel.addView(shelfSpinner)
+  val status=Spinner(this);status.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,labels);status.setSelection(keys.indexOf(book?.status?:"WANT").coerceAtLeast(0));panel.addView(status)
+  val dialog=AlertDialog.Builder(this).setTitle(book?.title?:getString(R.string.add_book)).setView(panel).setPositiveButton(getString(R.string.save),null).setNegativeButton(getString(R.string.cancel),null).apply{if(book!=null)setNeutralButton(getString(R.string.delete),null)}.create()
+  dialog.setOnShowListener{
+   dialog.getButton(-1).setOnClickListener{
+    val t=title.text.toString().trim();val p=total.text.toString().toIntOrNull()?:0;val cp=page.text.toString().toIntOrNull()?:0
+    if(t.isBlank()||!ReadingRules.isValidProgress(p,cp)){Toast.makeText(this,getString(R.string.invalid_book),Toast.LENGTH_SHORT).show();return@setOnClickListener}
+    val id=db.saveBook(book?.id,t,author.text.toString(),p,cp,keys[status.selectedItemPosition],note.text.toString())
+    db.setBookShelf(id,shelves.getOrNull(shelfSpinner.selectedItemPosition-1)?.id);dialog.dismiss();refresh()
    }
-   if(book!=null)dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-    AlertDialog.Builder(this).setMessage(getString(R.string.delete)+"?").setNegativeButton(getString(R.string.cancel),null)
-     .setPositiveButton(getString(R.string.delete)){_,_->db.deleteBook(book.id);refresh()}.show();dialog.dismiss()
+   if(book!=null)dialog.getButton(-3).setOnClickListener{AlertDialog.Builder(this).setMessage(getString(R.string.delete)+"?").setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.delete)){_,_->db.deleteBook(book.id);refresh()}.show();dialog.dismiss()}
+  };dialog.show()
+ }
+ private fun shelvesDialog(){
+  val shelves=db.allShelves()
+  AlertDialog.Builder(this).setTitle(getString(R.string.shelves)).setItems(shelves.map{it.name}.toTypedArray()){_,i->
+   AlertDialog.Builder(this).setMessage(getString(R.string.delete_shelf_question,shelves[i].name)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.delete)){_,_->db.deleteShelf(shelves[i].id);refresh()}.show()
+  }.setPositiveButton(getString(R.string.add_shelf)){_,_->addShelf()}.setNegativeButton(getString(R.string.close),null).show()
+ }
+ private fun addShelf(){val input=EditText(this).apply{hint=getString(R.string.shelf_name);setSingleLine(true)}
+  AlertDialog.Builder(this).setTitle(getString(R.string.add_shelf)).setView(input).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->try{db.createShelf(input.text.toString());refresh()}catch(e:Exception){Toast.makeText(this,getString(R.string.shelf_exists),Toast.LENGTH_SHORT).show()}}.show()
+ }
+ private fun goalDialog(){val input=EditText(this).apply{hint=getString(R.string.books_per_year);inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(db.goal(year)?.toString().orEmpty())}
+  AlertDialog.Builder(this).setTitle(getString(R.string.reading_goal)+" · "+year).setView(input).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->val n=input.text.toString().toIntOrNull();if(n==null||n !in 1..10000)Toast.makeText(this,getString(R.string.invalid_goal),Toast.LENGTH_SHORT).show()else{db.setGoal(year,n);refresh()}}.show()
+ }
+ private fun backupMenu(){AlertDialog.Builder(this).setTitle(getString(R.string.backup)).setItems(arrayOf(getString(R.string.export_backup),getString(R.string.import_backup))){_,i->
+  val intent=if(i==0)Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"ReadNest-backup.json") else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+  startActivityForResult(intent,if(i==0)41 else 42)
+ }.setNegativeButton(getString(R.string.cancel),null).show()
+ }
+ @Deprecated("Document picker compatibility")
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK)return;val uri:Uri=data?.data?:return
+  try{
+   if(requestCode==41){contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use{it.write(db.exportJson())};Toast.makeText(this,getString(R.string.backup_exported),Toast.LENGTH_LONG).show()}
+   else if(requestCode==42){val json=contentResolver.openInputStream(uri)?.use{BufferedReader(InputStreamReader(it,Charsets.UTF_8)).readText()}?:error("Cannot read backup");require(json.length<=10000000){"Backup file too large"}
+    AlertDialog.Builder(this).setMessage(getString(R.string.import_replace_warning)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.import_backup)){_,_->try{db.restoreJson(json);refresh();Toast.makeText(this,getString(R.string.backup_imported),Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(this,e.message?:getString(R.string.backup_invalid),Toast.LENGTH_LONG).show()}}.show()
    }
-  }
-  dialog.show()
+  }catch(e:Exception){Toast.makeText(this,e.message?:getString(R.string.backup_invalid),Toast.LENGTH_LONG).show()}
  }
  override fun onDestroy(){db.close();super.onDestroy()}
 }

@@ -3,30 +3,69 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import org.json.JSONObject
 
-class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", null, 1) {
+data class Shelf(val id: Long, val name: String)
+class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", null, 2) {
+ override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
  override fun onCreate(db: SQLiteDatabase) {
   db.execSQL("CREATE TABLE books (id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,author TEXT NOT NULL DEFAULT '',total_pages INTEGER NOT NULL DEFAULT 0,current_page INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'WANT',note TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL)")
   db.execSQL("CREATE INDEX idx_books_title ON books(title COLLATE NOCASE)")
+  createV2(db)
  }
- override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { /* Additive migrations only. */ }
- fun allBooks(query: String = ""): List<Book> {
-  val result = mutableListOf<Book>()
-  val selection = if (query.isBlank()) null else "title LIKE ? OR author LIKE ?"
-  val args = if (query.isBlank()) null else arrayOf("%$query%", "%$query%")
-  readableDatabase.query("books", null, selection, args, null, null, "title COLLATE NOCASE ASC").use { c ->
-   while (c.moveToNext()) result += Book(c.getLong(0),c.getString(1),c.getString(2),c.getInt(3),c.getInt(4),c.getString(5),c.getString(6))
-  }
-  return result
+ private fun createV2(db: SQLiteDatabase) {
+  db.execSQL("CREATE TABLE IF NOT EXISTS shelves (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)")
+  db.execSQL("CREATE TABLE IF NOT EXISTS book_shelves (book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE,PRIMARY KEY(book_id,shelf_id))")
+  db.execSQL("CREATE TABLE IF NOT EXISTS reading_goals (year INTEGER PRIMARY KEY,target INTEGER NOT NULL CHECK(target>0),updated_at INTEGER NOT NULL)")
  }
- fun saveBook(id: Long?, title: String, author: String, total: Int, current: Int, status: String, note: String): Long {
-  val v = ContentValues().apply {
-   put("title",title.trim()); put("author",author.trim()); put("total_pages",total)
-   put("current_page",current); put("status",if(total>0 && current>=total) "COMPLETED" else status); put("note",note)
-  }
-  if (id == null) { v.put("created_at",System.currentTimeMillis()); return writableDatabase.insertOrThrow("books",null,v) }
-  writableDatabase.update("books",v,"id=?",arrayOf(id.toString())); return id
+ override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if(oldVersion<2) createV2(db) }
+ fun allBooks(query:String=""):List<Book> {
+  val out=mutableListOf<Book>(); val selection=if(query.isBlank()) null else "title LIKE ? OR author LIKE ?"
+  val args=if(query.isBlank()) null else arrayOf("%"+query+"%","%"+query+"%")
+  readableDatabase.query("books",null,selection,args,null,null,"title COLLATE NOCASE").use { c ->
+   while(c.moveToNext()) out+=Book(c.getLong(0),c.getString(1),c.getString(2),c.getInt(3),c.getInt(4),c.getString(5),c.getString(6))
+  }; return out
  }
- fun deleteBook(id: Long) { writableDatabase.delete("books","id=?",arrayOf(id.toString())) }
- fun completedCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM books WHERE status='COMPLETED'",null).use { if(it.moveToFirst()) it.getInt(0) else 0 }
+ fun saveBook(id:Long?,title:String,author:String,total:Int,current:Int,status:String,note:String):Long {
+  val v=ContentValues().apply { put("title",title.trim());put("author",author.trim());put("total_pages",total);put("current_page",current);put("status",ReadingRules.effectiveStatus(total,current,status));put("note",note.trim()) }
+  if(id==null){v.put("created_at",System.currentTimeMillis());return writableDatabase.insertOrThrow("books",null,v)}
+  writableDatabase.update("books",v,"id=?",arrayOf(id.toString()));return id
+ }
+ fun deleteBook(id:Long){writableDatabase.delete("books","id=?",arrayOf(id.toString()))}
+ fun completedCount():Int=readableDatabase.rawQuery("SELECT COUNT(*) FROM books WHERE status='COMPLETED'",null).use{if(it.moveToFirst())it.getInt(0) else 0}
+ fun allShelves():List<Shelf>{val out=mutableListOf<Shelf>();readableDatabase.query("shelves",null,null,null,null,null,"name COLLATE NOCASE").use{c->while(c.moveToNext())out+=Shelf(c.getLong(0),c.getString(1))};return out}
+ fun createShelf(name:String):Long { require(name.isNotBlank());val v=ContentValues().apply{put("name",name.trim());put("created_at",System.currentTimeMillis())};return writableDatabase.insertOrThrow("shelves",null,v) }
+ fun deleteShelf(id:Long){writableDatabase.delete("shelves","id=?",arrayOf(id.toString()))}
+ fun shelfForBook(id:Long):Long?=readableDatabase.rawQuery("SELECT shelf_id FROM book_shelves WHERE book_id=? LIMIT 1",arrayOf(id.toString())).use{if(it.moveToFirst())it.getLong(0) else null}
+ fun setBookShelf(bookId:Long,shelfId:Long?){val d=writableDatabase;d.beginTransaction();try{d.delete("book_shelves","book_id=?",arrayOf(bookId.toString()));if(shelfId!=null){val v=ContentValues().apply{put("book_id",bookId);put("shelf_id",shelfId)};d.insertOrThrow("book_shelves",null,v)};d.setTransactionSuccessful()}finally{d.endTransaction()}}
+ fun goal(year:Int):Int?=readableDatabase.rawQuery("SELECT target FROM reading_goals WHERE year=?",arrayOf(year.toString())).use{if(it.moveToFirst())it.getInt(0) else null}
+ fun setGoal(year:Int,target:Int){require(target>0);val v=ContentValues().apply{put("year",year);put("target",target);put("updated_at",System.currentTimeMillis())};writableDatabase.insertWithOnConflict("reading_goals",null,v,SQLiteDatabase.CONFLICT_REPLACE)}
+ fun exportJson():String {
+  val root=JSONObject().put("format","ReadNestBackup").put("schemaVersion",1).put("exportedAt",System.currentTimeMillis())
+  val books=JSONArray();readableDatabase.query("books",null,null,null,null,null,"id").use{c->while(c.moveToNext())books.put(JSONObject().put("id",c.getLong(0)).put("title",c.getString(1)).put("author",c.getString(2)).put("totalPages",c.getInt(3)).put("currentPage",c.getInt(4)).put("status",c.getString(5)).put("note",c.getString(6)).put("createdAt",c.getLong(7)))}
+  val shelves=JSONArray();allShelves().forEach{shelves.put(JSONObject().put("id",it.id).put("name",it.name))}
+  val links=JSONArray();readableDatabase.query("book_shelves",null,null,null,null,null,null).use{c->while(c.moveToNext())links.put(JSONObject().put("bookId",c.getLong(0)).put("shelfId",c.getLong(1)))}
+  val goals=JSONArray();readableDatabase.query("reading_goals",null,null,null,null,null,null).use{c->while(c.moveToNext())goals.put(JSONObject().put("year",c.getInt(0)).put("target",c.getInt(1)))}
+  return root.put("books",books).put("shelves",shelves).put("bookShelves",links).put("goals",goals).toString(2)
+ }
+ fun restoreJson(json:String) {
+  val root=JSONObject(json);require(root.optString("format")=="ReadNestBackup"&&root.optInt("schemaVersion")==1){"Unsupported backup format or version."}
+  val books=root.getJSONArray("books");val shelves=root.optJSONArray("shelves")?:JSONArray();val links=root.optJSONArray("bookShelves")?:JSONArray();val goals=root.optJSONArray("goals")?:JSONArray()
+  require(books.length()<=10000&&shelves.length()<=1000&&goals.length()<=100){"Backup exceeds supported limits."}
+  val bookIds=mutableSetOf<Long>();val shelfIds=mutableSetOf<Long>();val statuses=setOf("WANT","READING","COMPLETED","PAUSED")
+  for(i in 0 until books.length()){val b=books.getJSONObject(i);val id=b.getLong("id");val title=b.getString("title");val total=b.optInt("totalPages");val page=b.optInt("currentPage");require(id>0&&bookIds.add(id)&&title.isNotBlank()){"Invalid or duplicate book."};require(ReadingRules.isValidProgress(total,page)&&statuses.contains(b.optString("status","WANT"))){"Invalid book progress or status."};require(b.optString("note","").length<=20000){"Book note is too long."}}
+  for(i in 0 until shelves.length()){val s=shelves.getJSONObject(i);val id=s.getLong("id");val name=s.getString("name").trim();require(id>0&&shelfIds.add(id)&&name.isNotBlank()&&name.length<=80){"Invalid shelf."}}
+  for(i in 0 until links.length()){val l=links.getJSONObject(i);require(bookIds.contains(l.getLong("bookId"))&&shelfIds.contains(l.getLong("shelfId"))){"Invalid shelf relationship."}}
+  for(i in 0 until goals.length()){val g=goals.getJSONObject(i);require(g.getInt("year") in 2000..2100&&g.getInt("target") in 1..10000){"Invalid goal."}}
+  val d=writableDatabase;d.beginTransaction()
+  try{
+   d.delete("book_shelves",null,null);d.delete("reading_goals",null,null);d.delete("shelves",null,null);d.delete("books",null,null)
+   for(i in 0 until books.length()){val b=books.getJSONObject(i);val v=ContentValues().apply{put("id",b.getLong("id"));put("title",b.getString("title"));put("author",b.optString("author",""));put("total_pages",b.optInt("totalPages"));put("current_page",b.optInt("currentPage"));put("status",b.optString("status","WANT"));put("note",b.optString("note",""));put("created_at",b.optLong("createdAt",System.currentTimeMillis()))};d.insertOrThrow("books",null,v)}
+   for(i in 0 until shelves.length()){val s=shelves.getJSONObject(i);val v=ContentValues().apply{put("id",s.getLong("id"));put("name",s.getString("name").trim());put("created_at",System.currentTimeMillis())};d.insertOrThrow("shelves",null,v)}
+   for(i in 0 until links.length()){val l=links.getJSONObject(i);val v=ContentValues().apply{put("book_id",l.getLong("bookId"));put("shelf_id",l.getLong("shelfId"))};d.insertOrThrow("book_shelves",null,v)}
+   for(i in 0 until goals.length()){val g=goals.getJSONObject(i);val v=ContentValues().apply{put("year",g.getInt("year"));put("target",g.getInt("target"));put("updated_at",System.currentTimeMillis())};d.insertOrThrow("reading_goals",null,v)}
+   d.setTransactionSuccessful()
+  }finally{d.endTransaction()}
+ }
 }
