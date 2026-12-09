@@ -34,46 +34,52 @@ jobs:
           gradle-version: '8.9'
       - name: Build and test
         run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
-      - name: Verify SQLite migrations and backup/restore on emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          disable-linux-hw-accel: false
-          emulator-boot-timeout: 600
-          cores: 2
-          ram-size: 2048M
-          heap-size: 512M
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Decode Android release keystore
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/readnest-release.jks"
+          test -s "$RUNNER_TEMP/readnest-release.jks"
           chmod 600 "$RUNNER_TEMP/readnest-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/readnest-release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
         if: ${{ success() && env.ANDROID_KEYSTORE_PATH != '' }}
         run: gradle --no-daemon :app:assembleRelease
-      - name: Verify release APK signature
+      - name: Verify release APK signature and certificate
         if: ${{ success() && env.ANDROID_KEYSTORE_PATH != '' }}
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          actual=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk '/certificate SHA-256 digest:/ {print toupper($NF)}' | tr -d ':')
+          expected=1BB42713E73DFD277A4D28D3E32C2F7B0F8D01A29E577BAA8B11FDB72A50DDF5
+          echo "Release certificate SHA-256: $actual"
+          test "$actual" = "$expected"
+      - name: Upload signed release APK
+        if: ${{ success() && env.ANDROID_KEYSTORE_PATH != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReadNest-release-signed
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Verify SQLite migrations and backup/restore on software emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: arm64-v8a
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 600
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          script: gradle --no-daemon :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ReadNest-debug
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: ${{ success() && env.ANDROID_KEYSTORE_PATH != '' }}
-        with:
-          name: ReadNest-release-signed
-          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
