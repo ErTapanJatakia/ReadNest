@@ -38,21 +38,25 @@ class MainActivity:Activity(){
   root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD})
   val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
- private fun refreshShelfFilter():List<Shelf>{
+ private fun refreshShelfFilter(){
   if(!::shelfFilter.isInitialized)return
-  val shelves=db.allShelves();if(selectedShelfId!=null&&shelves.none{it.id==selectedShelfId})selectedShelfId=null
+  val shelves=db.allShelves()
+  if(selectedShelfId!=null&&shelves.none{it.id==selectedShelfId})selectedShelfId=null
   val names=listOf(getString(R.string.all_shelves))+shelves.map{it.name}
+  shelfFilter.onItemSelectedListener=null
   shelfFilter.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,names)
   shelfFilter.setSelection(shelves.indexOfFirst{it.id==selectedShelfId}+1)
   shelfFilter.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
    override fun onNothingSelected(parent:AdapterView<*>?){}
-   override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){val next=shelves.getOrNull(position-1)?.id;if(next!=selectedShelfId){selectedShelfId=next;refresh()}}
+   override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){
+    val next=shelves.getOrNull(position-1)?.id
+    if(next!=selectedShelfId){selectedShelfId=next;refresh()}
+   }
   }
-  return shelves
  }
  private fun refresh(){
   if(!::list.isInitialized)return
-  val shelves=refreshShelfFilter();val shelfNames=shelves.associate{it.id to it.name};list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount(year);val target=db.goal(year)
+  val shelves=db.allShelves();val shelfNames=shelves.associate{it.id to it.name};list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount(year);val target=db.goal(year)
   summary.text=if(target==null)getString(R.string.completed_count,done)else getString(R.string.goal_summary,done,target,ReadingRules.goalPercent(done,target))
   if(books.isEmpty())list.addView(line(if(search.text.isNullOrBlank())getString(R.string.empty_library)else getString(R.string.no_results),15f).apply{setPadding(dp(8),dp(20),0,dp(20))})
   books.forEach{b->
@@ -89,11 +93,11 @@ class MainActivity:Activity(){
  private fun shelvesDialog(){
   val shelves=db.allShelves()
   AlertDialog.Builder(this).setTitle(getString(R.string.shelves)).setItems(shelves.map{it.name}.toTypedArray()){_,i->
-   AlertDialog.Builder(this).setMessage(getString(R.string.delete_shelf_question,shelves[i].name)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.delete)){_,_->db.deleteShelf(shelves[i].id);refresh()}.show()
+   AlertDialog.Builder(this).setMessage(getString(R.string.delete_shelf_question,shelves[i].name)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.delete)){_,_->db.deleteShelf(shelves[i].id);refreshShelfFilter();refresh()}.show()
   }.setPositiveButton(getString(R.string.add_shelf)){_,_->addShelf()}.setNegativeButton(getString(R.string.close),null).show()
  }
  private fun addShelf(){val input=EditText(this).apply{hint=getString(R.string.shelf_name);setSingleLine(true)}
-  AlertDialog.Builder(this).setTitle(getString(R.string.add_shelf)).setView(input).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->try{db.createShelf(input.text.toString());refresh()}catch(e:Exception){Toast.makeText(this,getString(R.string.shelf_exists),Toast.LENGTH_SHORT).show()}}.show()
+  AlertDialog.Builder(this).setTitle(getString(R.string.add_shelf)).setView(input).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->try{db.createShelf(input.text.toString());refreshShelfFilter();refresh()}catch(e:Exception){Toast.makeText(this,getString(R.string.shelf_exists),Toast.LENGTH_SHORT).show()}}.show()
  }
  private fun goalDialog(){val input=EditText(this).apply{hint=getString(R.string.books_per_year);inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(db.goal(year)?.toString().orEmpty())}
   AlertDialog.Builder(this).setTitle(getString(R.string.reading_goal)+" · "+year).setView(input).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->val n=input.text.toString().toIntOrNull();if(n==null||n !in 1..10000)Toast.makeText(this,getString(R.string.invalid_goal),Toast.LENGTH_SHORT).show()else{db.setGoal(year,n);refresh()}}.show()
