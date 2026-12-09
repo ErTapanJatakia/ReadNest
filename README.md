@@ -18,7 +18,8 @@ A personal reading and library-management companion for Android.
 - JSON backup envelope schema version 1, with backward-compatible optional completion timestamps.
 - No account, server, network permission, cloud sync, advertising or analytics dependency.
 - No paid APIs or infrastructure.
-- Android CI builds and unit-tests the app, then builds and verifies the signed release APK when signing secrets are configured.\n- A separate Android 35 x86_64 emulator workflow runs SQLite migration and backup/restore instrumentation tests on relevant Android source and Gradle changes.
+- Android CI builds and unit-tests the app, then builds and verifies the signed release APK when signing secrets are configured.
+- A separate Android 35 x86_64 emulator workflow runs SQLite migration and backup/restore instrumentation tests on relevant Android source and Gradle changes.
 
 ## Release governance
 - RuStore target.
