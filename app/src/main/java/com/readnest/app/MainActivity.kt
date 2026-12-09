@@ -23,9 +23,9 @@ class MainActivity:Activity(){
   root.addView(line("ReadNest",30f).apply{typeface=android.graphics.Typeface.DEFAULT_BOLD})
   root.addView(line(getString(R.string.tagline),14f,0xff6b7770.toInt()))
   summary=line("",14f);root.addView(summary)
-  search=EditText(this).apply{hint=getString(R.string.search_hint);setSingleLine(true);setBackgroundColor(-1)}
+  search=EditText(this).apply{hint=getString(R.string.search_hint);contentDescription=getString(R.string.search_hint);setSingleLine(true);setBackgroundColor(-1)}
   root.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8);bottomMargin=dp(4)})
-  shelfFilter=Spinner(this);root.addView(shelfFilter,LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(6)});refreshShelfFilter()
+  shelfFilter=Spinner(this).apply{contentDescription=getString(R.string.all_shelves)};root.addView(shelfFilter,LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(6)});refreshShelfFilter()
   search.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){refresh()};override fun afterTextChanged(s:Editable?){}})
   val row=LinearLayout(this).apply{orientation=0}
   row.addView(button(getString(R.string.add_book)){editBook(null)},LinearLayout.LayoutParams(0,dp(46),1f))
@@ -62,7 +62,7 @@ class MainActivity:Activity(){
    val status=labels[keys.indexOf(b.status).coerceAtLeast(0)]
    val progress=if(b.totalPages>0)" · "+b.currentPage+"/"+b.totalPages+" "+getString(R.string.pages_short)else""
    card.addView(line(status+progress+(shelf?.let{" · "+it}?: ""),13f,0xff356859.toInt()))
-   card.setOnClickListener{editBook(b)};list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
+   card.isClickable=true;card.isFocusable=true;card.contentDescription=getString(R.string.edit_book)+": "+b.title;card.setOnClickListener{editBook(b)};list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
   }
  }
  private fun editBook(book:Book?){

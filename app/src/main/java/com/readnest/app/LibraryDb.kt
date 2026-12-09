@@ -12,6 +12,7 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", nul
  override fun onCreate(db: SQLiteDatabase) {
   db.execSQL("CREATE TABLE books (id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,author TEXT NOT NULL DEFAULT '',total_pages INTEGER NOT NULL DEFAULT 0,current_page INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'WANT',note TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,completed_at INTEGER)")
   db.execSQL("CREATE INDEX idx_books_title ON books(title COLLATE NOCASE)")
+  db.execSQL("CREATE INDEX idx_books_completed_at ON books(completed_at)")
   createV2(db)
  }
  private fun createV2(db: SQLiteDatabase) {
@@ -71,9 +72,10 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "readnest.db", nul
  fun restoreJson(json:String) {
   val root=JSONObject(json);require(root.optString("format")=="ReadNestBackup"&&root.optInt("schemaVersion")==1){"Unsupported backup format or version."}
   val books=root.getJSONArray("books");val shelves=root.optJSONArray("shelves")?:JSONArray();val links=root.optJSONArray("bookShelves")?:JSONArray();val goals=root.optJSONArray("goals")?:JSONArray()
-  require(json.length<=10_000_000){"Backup file too large."};require(books.length()<=10000&&shelves.length()<=1000&&links.length()<=20000&&goals.length()<=101){"Backup exceeds supported limits."}
+  require(json.toByteArray(Charsets.UTF_8).size<=10_000_000){"Backup file too large."};require(books.length()<=10000&&shelves.length()<=1000&&links.length()<=20000&&goals.length()<=101){"Backup exceeds supported limits."}
   val bookIds=mutableSetOf<Long>();val shelfIds=mutableSetOf<Long>();val shelfNames=mutableSetOf<String>();val linkKeys=mutableSetOf<String>();val goalYears=mutableSetOf<Int>();val statuses=setOf("WANT","READING","COMPLETED","PAUSED")
-  for(i in 0 until books.length()){val b=books.getJSONObject(i);val id=b.getLong("id");val title=b.getString("title");val total=b.optInt("totalPages");val page=b.optInt("currentPage");require(id>0&&bookIds.add(id)&&title.isNotBlank()){"Invalid or duplicate book."};require(ReadingRules.isValidProgress(total,page)&&total<=1_000_000&&statuses.contains(b.optString("status","WANT"))){"Invalid book progress or status."};require(b.optString("author","").length<=300&&b.optString("note","").length<=20000){"Book metadata is too long."};require(b.optLong("createdAt",1L)>0L){"Invalid book creation date."}}
+  for(i in 0 until books.length()){val b=books.getJSONObject(i);val id=b.getLong("id");val title=b.getString("title");val total=b.optInt("totalPages");val page=b.optInt("currentPage");require(id>0&&bookIds.add(id)&&title.isNotBlank()){"Invalid or duplicate book."};require(ReadingRules.isValidProgress(total,page)&&total<=1_000_000&&statuses.contains(b.optString("status","WANT"))){"Invalid book progress or status."};require(b.optString("author","").length<=300&&b.optString("note","").length<=20000){"Book metadata is too long."};require(b.optLong("createdAt",1L)>0L){"Invalid book creation date."}
+   if(b.has("completedAt")&&!b.isNull("completedAt"))require(b.optString("status","WANT")=="COMPLETED"&&b.getLong("completedAt")>0L){"Invalid completion timestamp."}}
   for(i in 0 until shelves.length()){val s=shelves.getJSONObject(i);val id=s.getLong("id");val name=s.getString("name").trim();require(id>0&&shelfIds.add(id)&&name.isNotBlank()&&name.length<=80&&shelfNames.add(name.lowercase(java.util.Locale.ROOT))){"Invalid or duplicate shelf."}}
   for(i in 0 until links.length()){val l=links.getJSONObject(i);val bookId=l.getLong("bookId");val shelfId=l.getLong("shelfId");require(bookIds.contains(bookId)&&shelfIds.contains(shelfId)&&linkKeys.add("$bookId:$shelfId")){"Invalid or duplicate shelf relationship."}}
   for(i in 0 until goals.length()){val g=goals.getJSONObject(i);val goalYear=g.getInt("year");require(goalYear in 2000..2100&&g.getInt("target") in 1..10000&&goalYears.add(goalYear)){"Invalid or duplicate goal."}}
