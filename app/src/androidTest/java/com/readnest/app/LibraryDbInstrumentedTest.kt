@@ -25,7 +25,7 @@ class LibraryDbInstrumentedTest {
   val legacy=SQLiteDatabase.openOrCreateDatabase(file,null)
   legacy.execSQL("CREATE TABLE books (id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,author TEXT NOT NULL DEFAULT '',total_pages INTEGER NOT NULL DEFAULT 0,current_page INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'WANT',note TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL)")
   legacy.execSQL("CREATE INDEX idx_books_title ON books(title COLLATE NOCASE)")
-  val values=ContentValues().apply{put("id",41L);put("title","Legacy title");put("author","Legacy author");put("total_pages",250);put("current_page",100);put("status","READING");put("note","Keep this note");put("created_at",1700000000000L)}
+  val values=ContentValues().apply{put("id",41L);put("title","Legacy title");put("author","Legacy author");put("total_pages",250);put("current_page",100);put("status","COMPLETED");put("note","Keep this note");put("created_at",1700000000000L)}
   legacy.insertOrThrow("books",null,values)
   if(version>=2){
    legacy.execSQL("CREATE TABLE shelves (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)")
@@ -47,6 +47,7 @@ class LibraryDbInstrumentedTest {
    assertTrue(c.moveToFirst());assertEquals("Legacy title",c.getString(0));assertEquals("Legacy author",c.getString(1));assertEquals("Keep this note",c.getString(2));assertTrue(c.isNull(3))
   }
   assertEquals(0,db.allShelves().size)
+  assertEquals(0,db.completedCount(2026))
  }
 
  @Test fun upgradesPopulatedV2DatabaseAndPreservesRelationsAndGoals(){
@@ -56,6 +57,7 @@ class LibraryDbInstrumentedTest {
   assertEquals("Archive",db.allShelves().single().name)
   assertEquals(24,db.goal(2026))
   assertEquals(7L,db.shelfForBook(41))
+  assertEquals(0,db.completedCount(2026))
   upgraded.rawQuery("SELECT completed_at FROM books WHERE id=41",null).use{c->assertTrue(c.moveToFirst());assertTrue(c.isNull(0))}
  }
 

@@ -38,7 +38,7 @@ class MainActivity:Activity(){
   root.addView(line(getString(R.string.library),20f).apply{setPadding(0,dp(14),0,dp(8));typeface=android.graphics.Typeface.DEFAULT_BOLD})
   val scroll=ScrollView(this);list=LinearLayout(this).apply{orientation=1};scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
- private fun refreshShelfFilter(){
+ private fun refreshShelfFilter():List<Shelf>{
   if(!::shelfFilter.isInitialized)return
   val shelves=db.allShelves();if(selectedShelfId!=null&&shelves.none{it.id==selectedShelfId})selectedShelfId=null
   val names=listOf(getString(R.string.all_shelves))+shelves.map{it.name}
@@ -48,17 +48,18 @@ class MainActivity:Activity(){
    override fun onNothingSelected(parent:AdapterView<*>?){}
    override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){val next=shelves.getOrNull(position-1)?.id;if(next!=selectedShelfId){selectedShelfId=next;refresh()}}
   }
+  return shelves
  }
  private fun refresh(){
   if(!::list.isInitialized)return
-  refreshShelfFilter();list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount(year);val target=db.goal(year)
+  val shelves=refreshShelfFilter();val shelfNames=shelves.associate{it.id to it.name};list.removeAllViews();val books=db.allBooks(search.text?.toString().orEmpty(),selectedShelfId);val done=db.completedCount(year);val target=db.goal(year)
   summary.text=if(target==null)getString(R.string.completed_count,done)else getString(R.string.goal_summary,done,target,ReadingRules.goalPercent(done,target))
   if(books.isEmpty())list.addView(line(if(search.text.isNullOrBlank())getString(R.string.empty_library)else getString(R.string.no_results),15f).apply{setPadding(dp(8),dp(20),0,dp(20))})
   books.forEach{b->
    val card=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(12),dp(14),dp(12));setBackgroundColor(-1)}
    card.addView(line(b.title,18f).apply{typeface=android.graphics.Typeface.DEFAULT_BOLD})
    if(b.author.isNotBlank())card.addView(line(b.author,14f,0xff6b7770.toInt()))
-   val shelfId=db.shelfForBook(b.id);val shelf=db.allShelves().firstOrNull{it.id==shelfId}?.name
+   val shelf=db.shelfForBook(b.id)?.let{shelfNames[it]}
    val status=labels[keys.indexOf(b.status).coerceAtLeast(0)]
    val progress=if(b.totalPages>0)" · "+b.currentPage+"/"+b.totalPages+" "+getString(R.string.pages_short)else""
    card.addView(line(status+progress+(shelf?.let{" · "+it}?: ""),13f,0xff356859.toInt()))
