@@ -1,3 +1,4 @@
+# Manual CI kick after the V1 annual-completion migration.
 name: Android CI
 on:
   push:
